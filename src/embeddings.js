@@ -1,38 +1,33 @@
-import fetch from "node-fetch";
-import dotenv from "dotenv";
+// src/embeddings.js
+import fetch from 'node-fetch';
+import dotenv from 'dotenv';
 dotenv.config();
 
-const GEMINI_KEY = process.env.GEMINI_KEY || process.env.GEMINI_API_KEY;
-
-export async function getEmbedding(text) {
-  // 🚀 FIXED MODEL NAME: Using the current, supported embedding model (text-embedding-004)
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${GEMINI_KEY}`;
-  
-  // Payload structure remains correct for this endpoint and model
-  const body = {
-    content: { 
-      parts: [
-        { 
-          text: text 
-        }
-      ]
-    }
-  };
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Gemini embed failed: ${res.status} ${txt}`); 
+export async function getEmbedding(text){
+  if(process.env.EMBED_MODEL === 'gemini'){
+    const res = await fetch('https://api.generativeai.googleapis.com/v1/embeddings:generate', {
+      method: 'POST',
+      headers:{
+        'Authorization': `Bearer ${process.env.GEMINI_API_KEY}`,
+        'Content-Type':'application/json'
+      },
+      body: JSON.stringify({
+        model: 'text-embedding-embedding-001',
+        input: text
+      })
+    });
+    const j = await res.json();
+    return j.data[0].embedding;
+  } else {
+    const res = await fetch('https://api.mistral.ai/v1/embeddings',{
+      method:'POST',
+      headers:{
+        'Authorization': `Bearer ${process.env.MISTRAL_API_KEY}`,
+        'Content-Type':'application/json'
+      },
+      body: JSON.stringify({ model: 'mistral-embed', input: text })
+    });
+    const j = await res.json();
+    return j.data[0].embedding;
   }
-
-  const j = await res.json();
-  const embedding = j.embedding?.values ?? null;
-
-  if (!embedding) throw new Error("No embedding returned from Gemini");
-  return embedding;
 }

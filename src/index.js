@@ -1,47 +1,35 @@
-// src/index.js
 import express from 'express';
 import multer from 'multer';
-import { ingestDocxFile } from './ingest.js';
+import cors from 'cors';
+import { ingestFile } from './ingest.js';
 import { searchChunks } from './search.js';
 import { generateAnswer } from './chat.js';
-import dotenv from 'dotenv';
-dotenv.config();
 
-const upload = multer({ dest: 'uploads/' });
 const app = express();
+const upload = multer({ dest:'uploads/' });
+app.use(cors());
 app.use(express.json());
 
-// health
-app.get('/', (req, res) => res.send('RAG Chatbot running'));
+app.get('/', (req,res)=>res.send('RAG Chatbot running'));
 
-// upload docx
-app.post('/upload-doc', upload.single('file'), async (req, res) => {
-  try {
-    const filePath = req.file.path;
-    const originalName = req.file.originalname;
-    const result = await ingestDocxFile(filePath, originalName);
-    res.json({ ok: true, result });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: err.message });
-  }
+// Upload DOCX/PDF
+app.post('/upload', upload.single('file'), async (req,res)=>{
+  try{
+    const ext = req.file.originalname.split('.').pop();
+    const result = await ingestFile(req.file.path, req.file.originalname, ext);
+    res.json({ ok:true, result });
+  } catch(e){ res.status(500).json({ ok:false, error:e.message }) }
 });
 
-// ask
-app.post('/ask', async (req, res) => {
-  try {
+// Ask question
+app.post('/ask', async (req,res)=>{
+  try{
     const { query } = req.body;
-    const chunks = await searchChunks(query, 6); // top 6
-    if (!chunks || chunks.length === 0) {
-      return res.json({ answer: "Mujhe is document mein iska jawab nahi mila.", sources: [] });
-    }
+    const chunks = await searchChunks(query, 6);
+    if(!chunks || chunks.length===0) return res.json({ answer:"Mujhe document me iska jawab nahi mila.", sources:[] });
     const answer = await generateAnswer(chunks, query);
-    res.json({ answer, sources: chunks });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: err.message });
-  }
+    res.json({ answer, sources:chunks });
+  } catch(e){ res.status(500).json({ error:e.message }) }
 });
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Server listening on ${PORT}`));
+app.listen(process.env.PORT||3000, ()=>console.log('Server running'));
